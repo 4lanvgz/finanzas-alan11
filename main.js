@@ -38,7 +38,7 @@ const appState = {
     transacciones: cargarTransacciones(backupData),
     presupuestosLimites: cargarPresupuestos(defaultPresupuestos),
     filtroDeudaEstadoActivo: 'activos',
-    mesSeleccionado: '2026-12',
+    mesSeleccionado: '2026-07',
     dom: {
         form: null,
         filtroMes: null,
