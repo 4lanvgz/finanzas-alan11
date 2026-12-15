@@ -1,10 +1,5 @@
 // main.js - Orquestación principal
-// v30.1 - Modularizado y optimizado para fácil mantenimiento
-
-// Registrar plugin de Chart
-if (window.Chart) {
-    Chart.register(window.ChartDataLabels);
-}
+// v30.2 - Refactorizado con estado centralizado
 
 import { backupData, opcionesMacro, defaultPresupuestos } from './data.js';
 import {
@@ -32,62 +27,45 @@ import {
     actualizarForecast
 } from './ui.js';
 
-// Estado global
-let transacciones = cargarTransacciones(backupData);
-let presupuestosLimites = cargarPresupuestos(defaultPresupuestos);
-
-// Referencias DOM
-let form, filtroMes, inpTipo, inpCategoria, inpSubcategoria, inpFecha;
-let lblSaldo, lblSaldoAnterior, lblIngresos, lblEgresos, listTransactions;
-let containerCategorias, containerCuotas, lblDeudaRemanenteTotal, lblAhorroAcumuladoTotal;
-let filtroDeudaEstadoActivo = 'activos';
-
-function guardarPresupuestosLimites() {
-    presupuestosLimites['🍕 Salidas / Amigos'] = parseFloat(document.getElementById('limit-salidas').value) || 0;
-    presupuestosLimites['👪 Familia'] = parseFloat(document.getElementById('limit-familia').value) || 0;
-    presupuestosLimites['🥩 Comida Luis'] = parseFloat(document.getElementById('limit-comidaluis').value) || 0;
-    presupuestosLimites['💰 Inversión / Ahorro'] = parseFloat(document.getElementById('limit-ahorro').value) || 0;
-
-    guardarDatos(transacciones, presupuestosLimites);
-    alert("¡Límites presupuestarios guardados con éxito!");
-    ejecutarCalculos();
+// Registrar plugin de Chart
+if (window.Chart) {
+    Chart.register(window.ChartDataLabels);
 }
 
-function cambiarFiltroDeudaEstado(estado) {
-    filtroDeudaEstadoActivo = estado;
-    document.getElementById('btn-filtro-deuda-activos').className = (estado === 'activos') ? "px-2.5 py-1 text-[10px] font-bold uppercase rounded-md bg-blue-600 text-white shadow" : "px-2.5 py-1 text-[10px] font-bold uppercase rounded-md text-slate-500 hover:text-slate-300";
-    document.getElementById('btn-filtro-deuda-cerrados').className = (estado === 'cerrados') ? "px-2.5 py-1 text-[10px] font-bold uppercase rounded-md bg-blue-600 text-white shadow" : "px-2.5 py-1 text-[10px] font-bold uppercase rounded-md text-slate-500 hover:text-slate-300";
-    ejecutarCalculos();
-}
+// Estado centralizado de la aplicación
+const appState = {
+    transacciones: cargarTransacciones(backupData),
+    presupuestosLimites: cargarPresupuestos(defaultPresupuestos),
+    filtroDeudaEstadoActivo: 'activos',
+    mesSeleccionado: '2026-07',
+    dom: {
+        form: null,
+        filtroMes: null,
+        inpTipo: null,
+        inpCategoria: null,
+        inpSubcategoria: null,
+        inpFecha: null,
+        lblSaldo: null,
+        lblSaldoAnterior: null,
+        lblIngresos: null,
+        lblEgresos: null,
+        listTransactions: null,
+        containerCategorias: null,
+        containerCuotas: null,
+        lblDeudaRemanenteTotal: null,
+        lblAhorroAcumuladoTotal: null
+    }
+};
 
-function ejecutarCalculos() {
-    const mesSeleccionado = filtroMes.value || "2026-07";
-    const pool = calcularSaldosHistoricos(transacciones, mesSeleccionado);
+// ============================================
+// FUNCIONES DE LÓGICA DE NEGOCIO
+// ============================================
 
-    if (lblAhorroAcumuladoTotal) lblAhorroAcumuladoTotal.textContent = formatCurrency(pool.ahorroTotalGlobal);
-
-    const { ingresosMes, egresosMes, ahorroEfectivoMes } = calcularTotalesMes(transacciones, mesSeleccionado);
-    const egresosPorSubcat = agruparTransaccionesPorSubcategoria(transacciones, mesSeleccionado);
-    const deudasContador = extraerDeudasContador(transacciones, mesSeleccionado);
-
-    if (listTransactions) listTransactions.innerHTML = '';
-
-    transacciones.forEach(t => {
-        if (t.fecha.substring(0, 7) !== mesSeleccionado) return;
-        if (listTransactions) renderizarTransaccion(t, listTransactions);
-    });
-
-    // Usar valores reales calculados, no hardcodeados
-    let realMesAnterior = pool.anterior;
-    let realIngresos = ingresosMes;
-    let realEgresos = egresosMes;
-    let realDisponible = realMesAnterior + realIngresos - realEgresos;
-
-    // Capacidad de ahorro: ingresos - costos fijos (cuotas + servicios + topes planificados)
-    const costosCuotasFijas = egresosPorSubcat['💳 Cuotas Fijas'] || 0;
-    const costosServicios = egresosPorSubcat['📱 Suscripciones / Luz'] || 0;
-    const sumaTopesPlanificados = Object.values(presupuestosLimites).reduce((acc, v) => acc + (parseFloat(v) || 0), 0);
-    let realCapacidadAhorro = realIngresos - costosCuotasFijas - costosServicios - sumaTopesPlanificados;
+function recolectarDatosMes(mesSeleccionado) {
+    const pool = calcularSaldosHistoricos(appState.transacciones, mesSeleccionado);
+    const { ingresosMes, egresosMes, ahorroEfectivoMes } = calcularTotalesMes(appState.transacciones, mesSeleccionado);
+    const egresosPorSubcat = agruparTransaccionesPorSubcategoria(appState.transacciones, mesSeleccionado);
+    const deudasContador = extraerDeudasContador(appState.transacciones, mesSeleccionado);
 
     let totalDeudaViva = 0;
     Object.values(deudasContador).forEach(d => {
@@ -95,49 +73,121 @@ function ejecutarCalculos() {
         totalDeudaViva += rest * d.costo;
     });
 
-    actualizarSaldos(lblSaldoAnterior, lblSaldo, lblIngresos, lblEgresos, lblAhorroAcumuladoTotal, realMesAnterior, realDisponible, realIngresos, realEgresos, pool.ahorroTotalGlobal);
+    return { pool, ingresosMes, egresosMes, ahorroEfectivoMes, egresosPorSubcat, deudasContador, totalDeudaViva };
+}
+
+function calcularValoresFinales(pool, ingresosMes, egresosMes, egresosPorSubcat, deudasContador) {
+    const realMesAnterior = pool.anterior;
+    const realIngresos = ingresosMes;
+    const realEgresos = egresosMes;
+    const realDisponible = realMesAnterior + realIngresos - realEgresos;
+
+    const costosCuotasFijas = egresosPorSubcat['💳 Cuotas Fijas'] || 0;
+    const costosServicios = egresosPorSubcat['📱 Suscripciones / Luz'] || 0;
+    const sumaTopesPlanificados = Object.values(appState.presupuestosLimites).reduce((acc, v) => acc + (parseFloat(v) || 0), 0);
+    const realCapacidadAhorro = realIngresos - costosCuotasFijas - costosServicios - sumaTopesPlanificados;
+
+    let totalDeudaViva = 0;
+    Object.values(deudasContador).forEach(d => {
+        const rest = Math.max(d.totales - d.pagas, 0);
+        totalDeudaViva += rest * d.costo;
+    });
+
+    return { realMesAnterior, realIngresos, realEgresos, realDisponible, realCapacidadAhorro, totalDeudaViva };
+}
+
+// ============================================
+// FUNCIONES DE RENDERIZACIÓN
+// ============================================
+
+function renderizarTransacciones(mesSeleccionado) {
+    if (appState.dom.listTransactions) appState.dom.listTransactions.innerHTML = '';
+    appState.transacciones.forEach(t => {
+        if (t.fecha.substring(0, 7) !== mesSeleccionado) return;
+        if (appState.dom.listTransactions) renderizarTransaccion(t, appState.dom.listTransactions);
+    });
+}
+
+function renderizarDashboard(pool, realMesAnterior, realDisponible, realIngresos, realEgresos, realCapacidadAhorro, ahorroEfectivoMes, egresosPorSubcat, deudasContador) {
+    if (appState.dom.lblAhorroAcumuladoTotal) appState.dom.lblAhorroAcumuladoTotal.textContent = formatCurrency(pool.ahorroTotalGlobal);
+
+    actualizarSaldos(appState.dom.lblSaldoAnterior, appState.dom.lblSaldo, appState.dom.lblIngresos, appState.dom.lblEgresos, appState.dom.lblAhorroAcumuladoTotal, realMesAnterior, realDisponible, realIngresos, realEgresos, pool.ahorroTotalGlobal);
     actualizarForecast(document.getElementById('lbl-forecast-ahorro'), document.getElementById('lbl-forecast-cierre'), realCapacidadAhorro, realDisponible);
-    renderizarDesglose(egresosPorSubcat, deudasContador, realEgresos, presupuestosLimites, filtroDeudaEstadoActivo, transacciones, mesSeleccionado);
-    actualizarKPIs(ahorroEfectivoMes, realIngresos, totalDeudaViva);
+    renderizarDesglose(egresosPorSubcat, deudasContador, realEgresos, appState.presupuestosLimites, appState.filtroDeudaEstadoActivo, appState.transacciones, appState.mesSeleccionado);
+    actualizarKPIs(ahorroEfectivoMes, realIngresos, Object.values(deudasContador).reduce((sum, d) => sum + Math.max(d.totales - d.pagas, 0) * d.costo, 0));
 
     if (document.getElementById('wrapper-dashboard-view') && !document.getElementById('wrapper-dashboard-view').classList.contains('hidden') && Object.keys(egresosPorSubcat).length > 0) {
         renderizarGrafico(egresosPorSubcat);
     }
 }
 
+// ============================================
+// ORQUESTACIÓN PRINCIPAL
+// ============================================
+
+function ejecutarCalculos() {
+    appState.mesSeleccionado = appState.dom.filtroMes?.value || "2026-07";
+
+    const { pool, ingresosMes, egresosMes, ahorroEfectivoMes, egresosPorSubcat, deudasContador } = recolectarDatosMes(appState.mesSeleccionado);
+    renderizarTransacciones(appState.mesSeleccionado);
+
+    const { realMesAnterior, realIngresos, realEgresos, realDisponible, realCapacidadAhorro, totalDeudaViva } = calcularValoresFinales(pool, ingresosMes, egresosMes, egresosPorSubcat, deudasContador);
+    renderizarDashboard(pool, realMesAnterior, realDisponible, realIngresos, realEgresos, realCapacidadAhorro, ahorroEfectivoMes, egresosPorSubcat, deudasContador);
+}
+
+function guardarPresupuestosLimites() {
+    appState.presupuestosLimites['🍕 Salidas / Amigos'] = parseFloat(document.getElementById('limit-salidas').value) || 0;
+    appState.presupuestosLimites['👪 Familia'] = parseFloat(document.getElementById('limit-familia').value) || 0;
+    appState.presupuestosLimites['🥩 Comida Luis'] = parseFloat(document.getElementById('limit-comidaluis').value) || 0;
+    appState.presupuestosLimites['💰 Inversión / Ahorro'] = parseFloat(document.getElementById('limit-ahorro').value) || 0;
+
+    guardarDatos(appState.transacciones, appState.presupuestosLimites);
+    alert("¡Límites presupuestarios guardados con éxito!");
+    ejecutarCalculos();
+}
+
+function cambiarFiltroDeudaEstado(estado) {
+    appState.filtroDeudaEstadoActivo = estado;
+    document.getElementById('btn-filtro-deuda-activos').className = (estado === 'activos') ? "px-2.5 py-1 text-[10px] font-bold uppercase rounded-md bg-blue-600 text-white shadow" : "px-2.5 py-1 text-[10px] font-bold uppercase rounded-md text-slate-500 hover:text-slate-300";
+    document.getElementById('btn-filtro-deuda-cerrados').className = (estado === 'cerrados') ? "px-2.5 py-1 text-[10px] font-bold uppercase rounded-md bg-blue-600 text-white shadow" : "px-2.5 py-1 text-[10px] font-bold uppercase rounded-md text-slate-500 hover:text-slate-300";
+    ejecutarCalculos();
+}
+
+// Exponer funciones globales para HTML
 window.ejecutarCalculos = ejecutarCalculos;
 window.navegar = navegar;
 window.cambiarFiltroDeudaEstado = cambiarFiltroDeudaEstado;
 window.guardarPresupuestosLimites = guardarPresupuestosLimites;
 
 window.onload = () => {
-    form = document.getElementById('finance-form');
-    filtroMes = document.getElementById('select-mes-filtro');
-    inpTipo = document.getElementById('inp-tipo');
-    inpCategoria = document.getElementById('inp-categoria');
-    inpSubcategoria = document.getElementById('inp-subcategoria');
-    inpFecha = document.getElementById('inp-fecha');
-    lblSaldo = document.getElementById('lbl-saldo');
-    lblSaldoAnterior = document.getElementById('lbl-saldo-anterior');
-    lblIngresos = document.getElementById('lbl-ingresos');
-    lblEgresos = document.getElementById('lbl-egresos');
-    listTransactions = document.getElementById('transactions-list');
-    containerCategorias = document.getElementById('categoria-porcentajes-container');
-    containerCuotas = document.getElementById('cuotas-totales-container');
-    lblDeudaRemanenteTotal = document.getElementById('lbl-deuda-remanente-total');
-    lblAhorroAcumuladoTotal = document.getElementById('lbl-ahorro-acumulado-total');
+    // Inicializar referencias DOM
+    appState.dom.form = document.getElementById('finance-form');
+    appState.dom.filtroMes = document.getElementById('select-mes-filtro');
+    appState.dom.inpTipo = document.getElementById('inp-tipo');
+    appState.dom.inpCategoria = document.getElementById('inp-categoria');
+    appState.dom.inpSubcategoria = document.getElementById('inp-subcategoria');
+    appState.dom.inpFecha = document.getElementById('inp-fecha');
+    appState.dom.lblSaldo = document.getElementById('lbl-saldo');
+    appState.dom.lblSaldoAnterior = document.getElementById('lbl-saldo-anterior');
+    appState.dom.lblIngresos = document.getElementById('lbl-ingresos');
+    appState.dom.lblEgresos = document.getElementById('lbl-egresos');
+    appState.dom.listTransactions = document.getElementById('transactions-list');
+    appState.dom.containerCategorias = document.getElementById('categoria-porcentajes-container');
+    appState.dom.containerCuotas = document.getElementById('cuotas-totales-container');
+    appState.dom.lblDeudaRemanenteTotal = document.getElementById('lbl-deuda-remanente-total');
+    appState.dom.lblAhorroAcumuladoTotal = document.getElementById('lbl-ahorro-acumulado-total');
 
-    if (filtroMes) filtroMes.addEventListener('change', ejecutarCalculos);
-    if (inpTipo) inpTipo.addEventListener('change', () => actualizarOpcionesMacro(inpTipo, inpCategoria));
+    // Event listeners
+    if (appState.dom.filtroMes) appState.dom.filtroMes.addEventListener('change', ejecutarCalculos);
+    if (appState.dom.inpTipo) appState.dom.inpTipo.addEventListener('change', () => actualizarOpcionesMacro(appState.dom.inpTipo, appState.dom.inpCategoria));
 
-    if (form) {
-        form.addEventListener('submit', (e) => {
+    if (appState.dom.form) {
+        appState.dom.form.addEventListener('submit', (e) => {
             e.preventDefault();
 
             const concepto = document.getElementById('inp-concepto').value.trim();
             const monto = parseFloat(document.getElementById('inp-monto').value);
 
-            // Validar entrada
             if (!concepto) {
                 alert('⚠️ El concepto no puede estar vacío');
                 return;
@@ -147,40 +197,41 @@ window.onload = () => {
                 return;
             }
 
-            transacciones.push({
+            appState.transacciones.push({
                 id: "id_" + Date.now(),
-                fecha: inpFecha.value,
-                tipo: inpTipo.value,
-                categoria: inpCategoria.value,
-                subcategoriaManual: inpSubcategoria.value || null,
+                fecha: appState.dom.inpFecha.value,
+                tipo: appState.dom.inpTipo.value,
+                categoria: appState.dom.inpCategoria.value,
+                subcategoriaManual: appState.dom.inpSubcategoria.value || null,
                 concepto: concepto,
                 monto: monto
             });
-            guardarDatos(transacciones, presupuestosLimites);
-            actualizarSelectorMeses(transacciones, filtroMes);
+            guardarDatos(appState.transacciones, appState.presupuestosLimites);
+            actualizarSelectorMeses(appState.transacciones, appState.dom.filtroMes);
             ejecutarCalculos();
-            form.reset();
-            if (inpFecha) inpFecha.value = new Date().toISOString().split('T')[0];
-            actualizarOpcionesMacro(inpTipo, inpCategoria);
+            appState.dom.form.reset();
+            if (appState.dom.inpFecha) appState.dom.inpFecha.value = new Date().toISOString().split('T')[0];
+            actualizarOpcionesMacro(appState.dom.inpTipo, appState.dom.inpCategoria);
         });
     }
 
-    actualizarOpcionesMacro(inpTipo, inpCategoria);
-    actualizarSelectorMeses(transacciones, filtroMes);
-    pintarValoresPresupuestosInputs(presupuestosLimites);
+    // Inicializar UI
+    actualizarOpcionesMacro(appState.dom.inpTipo, appState.dom.inpCategoria);
+    actualizarSelectorMeses(appState.transacciones, appState.dom.filtroMes);
+    pintarValoresPresupuestosInputs(appState.presupuestosLimites);
 
-    if (filtroMes) {
+    if (appState.dom.filtroMes) {
         const hoy = new Date();
         const mesHoy = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
-        const opcionesDisponibles = Array.from(filtroMes.options).map(o => o.value);
+        const opcionesDisponibles = Array.from(appState.dom.filtroMes.options).map(o => o.value);
         if (opcionesDisponibles.includes(mesHoy)) {
-            filtroMes.value = mesHoy;
+            appState.dom.filtroMes.value = mesHoy;
         } else if (opcionesDisponibles.length > 0) {
-            filtroMes.value = opcionesDisponibles[0];
+            appState.dom.filtroMes.value = opcionesDisponibles[0];
         }
     }
 
-    if (inpFecha) inpFecha.value = new Date().toISOString().split('T')[0];
+    if (appState.dom.inpFecha) appState.dom.inpFecha.value = new Date().toISOString().split('T')[0];
 
     ejecutarCalculos();
     navegar('registro');
