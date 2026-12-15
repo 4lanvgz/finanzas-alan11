@@ -1,0 +1,24 @@
+/* styles.css - Estilos personalizados */
+
+input[type="date"] {
+    color-scheme: dark;
+}
+
+input[type="date"],
+select {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+::-webkit-scrollbar {
+    width: 4px;
+}
+
+::-webkit-scrollbar-track {
+    background: #020617;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 10px;
+}
