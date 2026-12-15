@@ -45,19 +45,31 @@ export function inicializarFirebase(onDataSync) {
     const iniciar = () => {
         if (window.firebase && window.firebase.firestore) {
             try {
-                firebase.initializeApp(firebaseConfig);
+                // Verificar si Firebase ya está inicializado
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(firebaseConfig);
+                    console.log("✅ Firebase SDK detectado, inicializando...");
+                } else {
+                    console.log("Firebase ya estaba inicializado");
+                }
+
                 db = firebase.firestore();
 
-                db.enablePersistence({ synchronizeTabs: true }).catch((err) => {
-                    if (err.code !== 'failed-precondition' && err.code !== 'unimplemented') {
-                        console.warn('Persistencia offline: ' + err.message);
+                // Intentar habilitar persistencia (opcional, no es crítico)
+                try {
+                    if (db.enablePersistence) {
+                        db.enablePersistence({ synchronizeTabs: true }).catch((err) => {
+                            console.warn('Persistencia offline no disponible');
+                        });
                     }
-                });
+                } catch (e) {
+                    console.warn('Persistencia offline: ' + e.message);
+                }
 
                 docRef = db.collection('finanzas_alan').doc(DOC_ID);
                 firebaseListo = true;
                 setEstadoSync('sincronizando');
-                console.log("✅ Firebase inicializado");
+                console.log("✅ Firebase inicializado. Escuchando cambios...");
                 escucharCambiosEnNube(onDataSync);
             } catch (err) {
                 console.error("❌ Error inicializando Firebase:", err);
@@ -65,9 +77,10 @@ export function inicializarFirebase(onDataSync) {
             }
         } else if (intentos < maxIntentos) {
             intentos++;
+            console.log(`⏳ Esperando Firebase SDK... (${intentos}/${maxIntentos})`);
             setTimeout(iniciar, 500);
         } else {
-            console.warn("⚠️ Firebase no disponible. Usando localStorage.");
+            console.warn("⚠️ Firebase timeout. Modo offline (localStorage).");
             setEstadoSync('offline');
         }
     };
