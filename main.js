@@ -77,14 +77,19 @@ function ejecutarCalculos() {
         if (listTransactions) renderizarTransaccion(t, listTransactions);
     });
 
-    // Valores fijos para mantener compatibilidad actual
-    let realMesAnterior = 0;
-    let realIngresos = 2053420;
-    let realEgresos = 1112496;
+    // Usar valores reales calculados, no hardcodeados
+    let realMesAnterior = pool.anterior;
+    let realIngresos = ingresosMes;
+    let realEgresos = egresosMes;
     let realDisponible = realMesAnterior + realIngresos - realEgresos;
-    let realCapacidadAhorro = realIngresos - 231524 - 3500 - 250000 - 200000 - 100000;
-    let totalDeudaViva = 0;
 
+    // Capacidad de ahorro: ingresos - costos fijos (cuotas + servicios + topes planificados)
+    const costosCuotasFijas = egresosPorSubcat['💳 Cuotas Fijas'] || 0;
+    const costosServicios = egresosPorSubcat['📱 Suscripciones / Luz'] || 0;
+    const sumaTopesPlanificados = Object.values(presupuestosLimites).reduce((acc, v) => acc + (parseFloat(v) || 0), 0);
+    let realCapacidadAhorro = realIngresos - costosCuotasFijas - costosServicios - sumaTopesPlanificados;
+
+    let totalDeudaViva = 0;
     Object.values(deudasContador).forEach(d => {
         const rest = Math.max(d.totales - d.pagas, 0);
         totalDeudaViva += rest * d.costo;
@@ -128,14 +133,28 @@ window.onload = () => {
     if (form) {
         form.addEventListener('submit', (e) => {
             e.preventDefault();
+
+            const concepto = document.getElementById('inp-concepto').value.trim();
+            const monto = parseFloat(document.getElementById('inp-monto').value);
+
+            // Validar entrada
+            if (!concepto) {
+                alert('⚠️ El concepto no puede estar vacío');
+                return;
+            }
+            if (isNaN(monto) || monto <= 0) {
+                alert('⚠️ El monto debe ser un número mayor a 0');
+                return;
+            }
+
             transacciones.push({
                 id: "id_" + Date.now(),
                 fecha: inpFecha.value,
                 tipo: inpTipo.value,
                 categoria: inpCategoria.value,
                 subcategoriaManual: inpSubcategoria.value || null,
-                concepto: document.getElementById('inp-concepto').value,
-                monto: parseFloat(document.getElementById('inp-monto').value)
+                concepto: concepto,
+                monto: monto
             });
             guardarDatos(transacciones, presupuestosLimites);
             actualizarSelectorMeses(transacciones, filtroMes);
