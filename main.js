@@ -1,4 +1,5 @@
 // main.js - Orquestación principal
+// v30.1 - Modularizado y optimizado para fácil mantenimiento
 
 // Registrar plugin de Chart
 if (window.Chart) {
