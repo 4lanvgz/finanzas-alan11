@@ -19,13 +19,21 @@ let cargaInicialRecibida = false;
 
 export function setEstadoSync(estado) {
     const dot = document.getElementById('sync-indicator');
+    const label = document.getElementById('sync-label');
     if (!dot) return;
 
     const estilos = {
-        ok: 'w-2 h-2 rounded-full bg-emerald-400',
-        sincronizando: 'w-2 h-2 rounded-full bg-amber-400 animate-pulse',
-        error: 'w-2 h-2 rounded-full bg-rose-400',
-        offline: 'w-2 h-2 rounded-full bg-slate-500'
+        ok: 'w-3.5 h-3.5 rounded-full bg-emerald-400 shadow-sm',
+        sincronizando: 'w-3.5 h-3.5 rounded-full bg-amber-400 shadow-sm animate-pulse',
+        error: 'w-3.5 h-3.5 rounded-full bg-rose-400 shadow-sm',
+        offline: 'w-3.5 h-3.5 rounded-full bg-slate-500 shadow-sm'
+    };
+
+    const textos = {
+        ok: '✓ Sync',
+        sincronizando: '⟳ Sync',
+        error: '✗ Error',
+        offline: 'Offline'
     };
 
     dot.className = estilos[estado] || estilos.offline;
@@ -35,6 +43,10 @@ export function setEstadoSync(estado) {
         error: 'Error de sincronización',
         offline: 'Modo offline (localStorage)'
     }[estado] || '';
+
+    if (label) {
+        label.textContent = textos[estado] || 'Offline';
+    }
 }
 
 export function inicializarFirebase(onDataSync) {
