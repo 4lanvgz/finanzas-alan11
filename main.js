@@ -108,6 +108,38 @@ function renderizarTransacciones(mesSeleccionado) {
     });
 }
 
+function verificarAlertasPresupuesto(egresosPorSubcat, realEgresos) {
+    const alertas = [];
+    Object.entries(egresosPorSubcat).forEach(([subcategoria, monto]) => {
+        const topeMax = appState.presupuestosLimites[subcategoria];
+        if (topeMax) {
+            const proporcion = monto / topeMax;
+            if (proporcion >= 1.1) {
+                alertas.push(`⚠️ "${subcategoria}" excedió su presupuesto en ${((proporcion - 1) * 100).toFixed(0)}%`);
+            } else if (proporcion >= 0.9 && proporcion < 1.1) {
+                alertas.push(`⏰ "${subcategoria}" está al ${(proporcion * 100).toFixed(0)}% de su presupuesto`);
+            }
+        }
+    });
+
+    if (alertas.length > 0) {
+        mostrarAlertas(alertas);
+    }
+}
+
+function mostrarAlertas(alertas) {
+    const contenedor = document.getElementById('alertas-container');
+    if (!contenedor) return;
+
+    contenedor.innerHTML = '';
+    alertas.forEach(alerta => {
+        const div = document.createElement('div');
+        div.className = 'p-3 mb-2 rounded-lg bg-amber-500/10 border border-amber-500/50 text-amber-400 text-xs';
+        div.textContent = alerta;
+        contenedor.appendChild(div);
+    });
+}
+
 function renderizarDashboard(pool, realMesAnterior, realDisponible, realIngresos, realEgresos, realCapacidadAhorro, ahorroEfectivoMes, egresosPorSubcat, deudasContador) {
     if (appState.dom.lblAhorroAcumuladoTotal) appState.dom.lblAhorroAcumuladoTotal.textContent = formatCurrency(pool.ahorroTotalGlobal);
 
@@ -115,6 +147,9 @@ function renderizarDashboard(pool, realMesAnterior, realDisponible, realIngresos
     actualizarForecast(document.getElementById('lbl-forecast-ahorro'), document.getElementById('lbl-forecast-cierre'), realCapacidadAhorro, realDisponible);
     renderizarDesglose(egresosPorSubcat, deudasContador, realEgresos, appState.presupuestosLimites, appState.filtroDeudaEstadoActivo, appState.transacciones, appState.mesSeleccionado);
     actualizarKPIs(ahorroEfectivoMes, realIngresos, Object.values(deudasContador).reduce((sum, d) => sum + Math.max(d.totales - d.pagas, 0) * d.costo, 0));
+
+    // Verificar y mostrar alertas de presupuesto
+    verificarAlertasPresupuesto(egresosPorSubcat, realEgresos);
 
     if (document.getElementById('wrapper-dashboard-view') && !document.getElementById('wrapper-dashboard-view').classList.contains('hidden') && Object.keys(egresosPorSubcat).length > 0) {
         renderizarGrafico(egresosPorSubcat);
@@ -153,11 +188,78 @@ function cambiarFiltroDeudaEstado(estado) {
     ejecutarCalculos();
 }
 
+function exportarCSV() {
+    const mesSeleccionado = appState.mesSeleccionado;
+    const transaccionesMes = appState.transacciones.filter(t => t.fecha.substring(0, 7) === mesSeleccionado);
+
+    if (transaccionesMes.length === 0) {
+        alert('No hay transacciones para exportar en este mes');
+        return;
+    }
+
+    // Encabezados CSV
+    const headers = ['Fecha', 'Tipo', 'Concepto', 'Categoría', 'Monto'];
+    const rows = transaccionesMes.map(t => [
+        t.fecha,
+        t.tipo,
+        t.concepto,
+        t.categoria,
+        t.monto
+    ]);
+
+    // Crear contenido CSV
+    let csv = headers.join(',') + '\n';
+    rows.forEach(row => {
+        csv += row.map(cell => `"${cell}"`).join(',') + '\n';
+    });
+
+    // Descargar
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `finanzas-${mesSeleccionado}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+function duplicarTransaccionRecurrente(transaccionId) {
+    const original = appState.transacciones.find(t => t.id === transaccionId);
+    if (!original) return;
+
+    // Crear 3 duplicados para los próximos 3 meses
+    const fecha = new Date(original.fecha);
+    for (let i = 1; i <= 3; i++) {
+        fecha.setMonth(fecha.getMonth() + 1);
+        const mesProximo = `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
+
+        appState.transacciones.push({
+            id: `recurrente_${original.id}_${i}`,
+            fecha: mesProximo,
+            tipo: original.tipo,
+            categoria: original.categoria,
+            subcategoriaManual: original.subcategoriaManual,
+            concepto: original.concepto,
+            monto: original.monto,
+            esRecurrente: true
+        });
+    }
+
+    guardarDatos(appState.transacciones, appState.presupuestosLimites);
+    actualizarSelectorMeses(appState.transacciones, appState.dom.filtroMes);
+    ejecutarCalculos();
+    alert(`✅ Duplicada "${original.concepto}" para los próximos 3 meses`);
+}
+
 // Exponer funciones globales para HTML
 window.ejecutarCalculos = ejecutarCalculos;
 window.navegar = navegar;
 window.cambiarFiltroDeudaEstado = cambiarFiltroDeudaEstado;
 window.guardarPresupuestosLimites = guardarPresupuestosLimites;
+window.exportarCSV = exportarCSV;
+window.duplicarTransaccionRecurrente = duplicarTransaccionRecurrente;
 
 window.onload = () => {
     // Inicializar referencias DOM
