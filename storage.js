@@ -1,10 +1,17 @@
 // storage.js - Persistencia en localStorage
 
-const STORAGE_KEY_TRANSACCIONES = 'finanzas_alan_v30_final';
+const STORAGE_KEY_TRANSACCIONES = 'finanzas_alan_v30_refactorizado'; // Mantener compatibilidad con key anterior
 const STORAGE_KEY_PRESUPUESTOS = 'finanzas_alan_presupuestos_v30';
 
 export function cargarTransacciones(datosDefecto) {
-    const datos = JSON.parse(localStorage.getItem(STORAGE_KEY_TRANSACCIONES)) || [];
+    // Intentar leer de la key anterior primero (compatibilidad)
+    let datos = JSON.parse(localStorage.getItem(STORAGE_KEY_TRANSACCIONES));
+
+    // Si no hay datos, intentar leer de key antigua de respaldo
+    if (!datos || datos.length === 0) {
+        datos = JSON.parse(localStorage.getItem('finanzas_alan_v30_final')) || [];
+    }
+
     return datos.length > 0 ? datos : datosDefecto;
 }
 
