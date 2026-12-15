@@ -66,3 +66,23 @@ export const defaultPresupuestos = {
     '🥩 Comida Luis': 100000,
     '💰 Inversión / Ahorro': 400000
 };
+
+// Constantes de cálculo
+export const SALDO_AHORRO_INICIAL = 3000000;
+export const MES_LIMPIEZA_BILLETERA = "2026-07";
+export const MES_VACIADO_AHORRO = "2026-08";
+
+// Subcategorías disponibles - centralizar aquí para evitar duplicación
+export const subcategoriasDisponibles = {
+    salidas: '🍕 Salidas / Amigos',
+    familia: '👪 Familia',
+    comida: '🥩 Comida Luis',
+    ahorro: '💰 Inversión / Ahorro',
+    suscripciones: '📱 Suscripciones / Luz',
+    transporte: '🚌 Transporte / Sube',
+    cuotas: '💳 Cuotas Fijas',
+    gastos: '💸 Gastos Varios',
+    sueldo: '💼 Sueldo',
+    cobros: '🤝 Cobro Préstamos',
+    extras: '📈 Reintegros / Extras'
+};

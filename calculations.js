@@ -1,34 +1,44 @@
 // calculations.js - Lógica de cálculos y análisis financiero
 
+import { SALDO_AHORRO_INICIAL, MES_LIMPIEZA_BILLETERA, MES_VACIADO_AHORRO, subcategoriasDisponibles } from './data.js';
+
 export function detectarSubcategoria(transaccion) {
     if (transaccion.subcategoriaManual) return transaccion.subcategoriaManual;
-    if (transaccion.tipo === 'Ingreso') {
-        if (transaccion.categoria === 'Sueldo') return '💼 Sueldo';
-        if (transaccion.categoria === 'Prestamos') return '🤝 Cobro Préstamos';
-        return '📈 Reintegros / Extras';
-    }
+
+    const { salidas, familia, comida, ahorro, suscripciones, transporte, cuotas, gastos, sueldo, cobros, extras } = subcategoriasDisponibles;
     const conceptoStr = (transaccion.concepto || "").toLowerCase();
     const catStr = transaccion.categoria;
 
-    if (catStr === 'Ahorro' || catStr === '💰 Inversión / Ahorro') return '💰 Inversión / Ahorro';
-    if (catStr === 'Deudas' || catStr === '💳 Cuotas Fijas') return '💳 Cuotas Fijas';
+    // Ingresos
+    if (transaccion.tipo === 'Ingreso') {
+        if (catStr === 'Sueldo') return sueldo;
+        if (catStr === 'Prestamos') return cobros;
+        return extras;
+    }
 
-    if (conceptoStr.includes('salida') || conceptoStr.includes('resto') || conceptoStr.includes('bar') || conceptoStr.includes('amigos') || conceptoStr.includes('cena') || conceptoStr.includes('cerveza') || conceptoStr.includes('pizza') || conceptoStr.includes('bachatera')) return '🍕 Salidas / Amigos';
-    if (conceptoStr.includes('comidaluis') || conceptoStr.includes('luis')) return '🥩 Comida Luis';
-    if (conceptoStr.includes('familia') || conceptoStr.includes('pierre') || conceptoStr.includes('carlos') || conceptoStr.includes('padre')) return '👪 Familia';
-    if (conceptoStr.includes('uber') || conceptoStr.includes('sube') || conceptoStr.includes('didi') || conceptoStr.includes('fonobus') || conceptoStr.includes('transporte')) return '🚌 Transporte / Sube';
-    if (conceptoStr.includes('netflix') || conceptoStr.includes('spotify') || conceptoStr.includes('meli+') || conceptoStr.includes('osde') || conceptoStr.includes('luz') || conceptoStr.includes('tv')) return '📱 Suscripciones / Luz';
+    // Egresos - por categoría general
+    if (catStr === 'Ahorro' || catStr === ahorro) return ahorro;
+    if (catStr === 'Deudas' || catStr === cuotas) return cuotas;
 
-    return '💸 Gastos Varios';
+    // Egresos - por concepto
+    const palabrasclaveSalidas = ['salida', 'resto', 'bar', 'amigos', 'cena', 'cerveza', 'pizza', 'bachatera'];
+    if (palabrasclaveSalidas.some(p => conceptoStr.includes(p))) return salidas;
+
+    if (conceptoStr.includes('comidaluis') || conceptoStr.includes('luis')) return comida;
+    if (['familia', 'pierre', 'carlos', 'padre'].some(p => conceptoStr.includes(p))) return familia;
+    if (['uber', 'sube', 'didi', 'fonobus', 'transporte'].some(p => conceptoStr.includes(p))) return transporte;
+    if (['netflix', 'spotify', 'meli+', 'osde', 'luz', 'tv'].some(p => conceptoStr.includes(p))) return suscripciones;
+
+    return gastos;
 }
 
 export function calcularSaldosHistoricos(transacciones, mesDestino) {
     const mesesOrdenados = Array.from(new Set(transacciones.map(t => t.fecha.substring(0, 7)))).sort();
     let saldoAcumulado = 0, saldoAnteriorAlDestino = 0;
-    let pozoAhorro = 3000000;
+    let pozoAhorro = SALDO_AHORRO_INICIAL;
 
     for (let m of mesesOrdenados) {
-        if (m === "2026-07") {
+        if (m === MES_LIMPIEZA_BILLETERA) {
             saldoAcumulado = 0;
         }
         if (m === mesDestino) {
@@ -42,7 +52,7 @@ export function calcularSaldosHistoricos(transacciones, mesDestino) {
                 } else {
                     saldoAcumulado -= t.monto;
                 }
-                if (m > "2026-07") {
+                if (m > MES_LIMPIEZA_BILLETERA) {
                     if (t.tipo === 'Egreso' && (t.categoria === 'Ahorro' || t.categoria === '💰 Inversión / Ahorro')) {
                         pozoAhorro += t.monto;
                     }
@@ -50,6 +60,7 @@ export function calcularSaldosHistoricos(transacciones, mesDestino) {
                         pozoAhorro -= t.monto;
                     }
                 }
+                if (m === MES_VACIADO_AHORRO) pozoAhorro = 0;
             }
         });
     }
