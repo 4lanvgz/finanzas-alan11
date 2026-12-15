@@ -9,6 +9,9 @@
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="styles.css">
+    <!-- Firebase SDK v10 (compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans min-h-screen pb-8 antialiased">
 
@@ -21,7 +24,10 @@
                 </div>
                 <span class="font-bold text-sm tracking-wide bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">Finanzas Alan</span>
             </div>
-            <select id="select-mes-filtro" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs font-semibold text-blue-400 focus:outline-none focus:border-blue-500"></select>
+            <div class="flex items-center gap-3">
+                <div id="sync-indicator" class="w-2 h-2 rounded-full bg-slate-500" title="Offline"></div>
+                <select id="select-mes-filtro" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs font-semibold text-blue-400 focus:outline-none focus:border-blue-500"></select>
+            </div>
         </div>
     </nav>
 
@@ -223,7 +229,7 @@
 
     </main>
 
-    <!-- Scripts modularizados v30.1 -->
-    <script type="module" src="main.js?v=30.1"></script>
+    <!-- Scripts modularizados v30.2 con Firebase -->
+    <script type="module" src="main.js?v=30.2"></script>
 </body>
 </html>

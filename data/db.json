@@ -1,0 +1,23 @@
+{
+  "users": [
+    {
+      "id": "ENilCC6U6EASpGHu",
+      "name": "Alan",
+      "created": "2026-08-25T01:23:24.234Z"
+    }
+  ],
+  "creds": [
+    {
+      "id": "q0p_2cr3MbZhkSh6tYxtyw",
+      "userId": "ENilCC6U6EASpGHu",
+      "publicKey": "pQECAyYgASFYIKGyHVJxNPni92Urz4_dOA5uD_u8T2G-J1IxoHQDLQ4sIlggakjKsbfr_DH9xZVqYpfRH6oHJPa83dKmIwmxb9nGlOs",
+      "counter": 0,
+      "transports": [
+        "hybrid",
+        "internal"
+      ]
+    }
+  ],
+  "subs": [],
+  "invites": []
+}

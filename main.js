@@ -1,5 +1,5 @@
 // main.js - Orquestación principal
-// v30.2 - Refactorizado con estado centralizado
+// v30.2 - Refactorizado con estado centralizado + Firebase
 
 import { backupData, opcionesMacro, defaultPresupuestos } from './data.js';
 import {
@@ -26,6 +26,7 @@ import {
     actualizarSaldos,
     actualizarForecast
 } from './ui.js';
+import { inicializarFirebase, guardarEnFirebase } from './init-firebase.js';
 
 // Registrar plugin de Chart
 if (window.Chart) {
@@ -177,6 +178,7 @@ function guardarPresupuestosLimites() {
     appState.presupuestosLimites['💰 Inversión / Ahorro'] = parseFloat(document.getElementById('limit-ahorro').value) || 0;
 
     guardarDatos(appState.transacciones, appState.presupuestosLimites);
+    guardarEnFirebase(appState.transacciones, appState.presupuestosLimites);
     alert("¡Límites presupuestarios guardados con éxito!");
     ejecutarCalculos();
 }
@@ -248,6 +250,7 @@ function duplicarTransaccionRecurrente(transaccionId) {
     }
 
     guardarDatos(appState.transacciones, appState.presupuestosLimites);
+    guardarEnFirebase(appState.transacciones, appState.presupuestosLimites);
     actualizarSelectorMeses(appState.transacciones, appState.dom.filtroMes);
     ejecutarCalculos();
     alert(`✅ Duplicada "${original.concepto}" para los próximos 3 meses`);
@@ -309,6 +312,7 @@ window.onload = () => {
                 monto: monto
             });
             guardarDatos(appState.transacciones, appState.presupuestosLimites);
+            guardarEnFirebase(appState.transacciones, appState.presupuestosLimites);
             actualizarSelectorMeses(appState.transacciones, appState.dom.filtroMes);
             ejecutarCalculos();
             appState.dom.form.reset();
@@ -316,6 +320,16 @@ window.onload = () => {
             actualizarOpcionesMacro(appState.dom.inpTipo, appState.dom.inpCategoria);
         });
     }
+
+    // Inicializar Firebase para sincronización en vivo
+    inicializarFirebase((transaccionesNube, presupuestosNube) => {
+        appState.transacciones = transaccionesNube;
+        appState.presupuestosLimites = presupuestosNube;
+        guardarDatos(appState.transacciones, appState.presupuestosLimites);
+        actualizarSelectorMeses(appState.transacciones, appState.dom.filtroMes);
+        ejecutarCalculos();
+        console.log("🔄 UI actualizada con datos de Firestore");
+    });
 
     // Inicializar UI
     actualizarOpcionesMacro(appState.dom.inpTipo, appState.dom.inpCategoria);

@@ -1,0 +1,137 @@
+// init-firebase.js - Sincronización en la nube con Firestore
+
+const firebaseConfig = {
+    apiKey: "AIzaSyDJnh80H5v5bk4UL2MFtBbwB6rs4mJ1NG8",
+    authDomain: "finanzas-b6f1b.firebaseapp.com",
+    projectId: "finanzas-b6f1b",
+    storageBucket: "finanzas-b6f1b.firebasestorage.app",
+    messagingSenderId: "133952268876",
+    appId: "1:133952268876:web:52b2e22127955d651522e9",
+    measurementId: "G-515KJ7612G"
+};
+
+const DOC_ID = "alan-fin-8k2j9x";
+
+let db = null;
+let docRef = null;
+let firebaseListo = false;
+let cargaInicialRecibida = false;
+
+export function setEstadoSync(estado) {
+    const dot = document.getElementById('sync-indicator');
+    if (!dot) return;
+
+    const estilos = {
+        ok: 'w-2 h-2 rounded-full bg-emerald-400',
+        sincronizando: 'w-2 h-2 rounded-full bg-amber-400 animate-pulse',
+        error: 'w-2 h-2 rounded-full bg-rose-400',
+        offline: 'w-2 h-2 rounded-full bg-slate-500'
+    };
+
+    dot.className = estilos[estado] || estilos.offline;
+    dot.title = {
+        ok: 'Sincronizado con la nube',
+        sincronizando: 'Sincronizando...',
+        error: 'Error de sincronización',
+        offline: 'Modo offline (localStorage)'
+    }[estado] || '';
+}
+
+export function inicializarFirebase(onDataSync) {
+    // Esperar a que Firebase esté disponible globalmente
+    let intentos = 0;
+    const maxIntentos = 300; // 150 segundos máximo
+
+    const iniciar = () => {
+        if (window.firebase && window.firebase.firestore) {
+            try {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+
+                db.enablePersistence({ synchronizeTabs: true }).catch((err) => {
+                    if (err.code !== 'failed-precondition' && err.code !== 'unimplemented') {
+                        console.warn('Persistencia offline: ' + err.message);
+                    }
+                });
+
+                docRef = db.collection('finanzas_alan').doc(DOC_ID);
+                firebaseListo = true;
+                setEstadoSync('sincronizando');
+                console.log("✅ Firebase inicializado");
+                escucharCambiosEnNube(onDataSync);
+            } catch (err) {
+                console.error("❌ Error inicializando Firebase:", err);
+                setEstadoSync('error');
+            }
+        } else if (intentos < maxIntentos) {
+            intentos++;
+            setTimeout(iniciar, 500);
+        } else {
+            console.warn("⚠️ Firebase no disponible. Usando localStorage.");
+            setEstadoSync('offline');
+        }
+    };
+
+    iniciar();
+}
+
+function escucharCambiosEnNube(onDataSync) {
+    if (!docRef) return;
+
+    // Cargar datos inmediatamente
+    docRef.get().then((snap) => {
+        if (snap.exists) {
+            const data = snap.data();
+            const transacciones = Array.isArray(data.transacciones) ? data.transacciones : [];
+            const presupuestosLimites = data.presupuestosLimites || {};
+
+            console.log(`📥 Datos cargados de Firestore: ${transacciones.length} transacciones`);
+            if (onDataSync) {
+                onDataSync(transacciones, presupuestosLimites);
+            }
+        }
+        cargaInicialRecibida = true;
+    }).catch((err) => {
+        console.error("❌ Error en carga inicial de Firestore:", err);
+        cargaInicialRecibida = true;
+    });
+
+    // Escuchar cambios en tiempo real
+    docRef.onSnapshot((snap) => {
+        if (snap.exists) {
+            const data = snap.data();
+            const transacciones = Array.isArray(data.transacciones) ? data.transacciones : [];
+            const presupuestosLimites = data.presupuestosLimites || {};
+
+            if (onDataSync) {
+                console.log(`🔄 Datos sincronizados en vivo: ${transacciones.length} transacciones`);
+                onDataSync(transacciones, presupuestosLimites);
+            }
+            setEstadoSync('ok');
+        }
+    }, (error) => {
+        console.error("❌ Error en listener de Firestore:", error);
+        setEstadoSync('error');
+    });
+}
+
+export function guardarEnFirebase(transacciones, presupuestosLimites) {
+    if (!firebaseListo || !docRef) {
+        console.log("💾 Firebase no listo, solo localStorage");
+        return;
+    }
+
+    setEstadoSync('sincronizando');
+
+    docRef.set({
+        transacciones: transacciones,
+        presupuestosLimites: presupuestosLimites,
+        actualizadoEn: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(() => {
+        console.log("☁️ Datos guardados en Firestore");
+        setEstadoSync('ok');
+    }).catch((err) => {
+        console.error("❌ Error guardando en Firestore:", err);
+        setEstadoSync('error');
+    });
+}
