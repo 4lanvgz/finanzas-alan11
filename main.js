@@ -256,6 +256,25 @@ function duplicarTransaccionRecurrente(transaccionId) {
     alert(`✅ Duplicada "${original.concepto}" para los próximos 3 meses`);
 }
 
+function limpiarCacheYRecargar() {
+    if (!confirm('¿Estás seguro? Esto borrará toda la caché y recargará los datos.')) return;
+
+    // Limpiar localStorage
+    localStorage.clear();
+    sessionStorage.clear();
+
+    // Limpiar IndexedDB (Firebase)
+    if (window.indexedDB) {
+        window.indexedDB.databases().then((dbs) => {
+            dbs.forEach(db => window.indexedDB.deleteDatabase(db.name));
+        }).catch(() => {});
+    }
+
+    console.log("🧹 Caché limpiado");
+    alert("✅ Caché limpiado. Recargando...");
+    location.reload();
+}
+
 // Exponer funciones globales para HTML
 window.ejecutarCalculos = ejecutarCalculos;
 window.navegar = navegar;
@@ -263,6 +282,7 @@ window.cambiarFiltroDeudaEstado = cambiarFiltroDeudaEstado;
 window.guardarPresupuestosLimites = guardarPresupuestosLimites;
 window.exportarCSV = exportarCSV;
 window.duplicarTransaccionRecurrente = duplicarTransaccionRecurrente;
+window.limpiarCacheYRecargar = limpiarCacheYRecargar;
 
 window.onload = () => {
     // Inicializar referencias DOM
